@@ -11,6 +11,7 @@ import {
 
 export const PREDICATE_TYPE = 'https://github.com/mohammadrezayaghoobi123-dev/master-brain-replay-signer/attestations/replay-event/v1';
 export const EXPECTED_SIGNER_REPOSITORY_ID = '1518185624';
+export const EXPECTED_SIGNER_WORKFLOW_IDENTITY = 'https://github.com/mohammadrezayaghoobi123-dev/master-brain-replay-signer/.github/workflows/d2-synthetic-publication.yml@refs/heads/integration';
 const EXPECTED_PREDICATE_KEYS = [
   'schemaVersion', 'publicationScope', 'fixtureSha256', 'eventHash',
   'canonicalUtf8', 'event', 'synthetic', 'environment',
@@ -72,6 +73,25 @@ export function verifySyntheticAttestationResult(input, rawFixtureBytes) {
   if (!certificate || String(certificate.sourceRepositoryIdentifier) !== EXPECTED_SIGNER_REPOSITORY_ID) {
     fail('SIGNER_REPOSITORY_ID_MISMATCH');
   }
+  if (certificate.subjectAlternativeName !== EXPECTED_SIGNER_WORKFLOW_IDENTITY) {
+    fail('SIGNER_WORKFLOW_IDENTITY_MISMATCH');
+  }
+  const attestation = matches[0].attestation;
+  const bundle = attestation?.bundle ?? attestation;
+  const tlogEntries = bundle?.verificationMaterial?.tlogEntries;
+  const rekorEntry = Array.isArray(tlogEntries) ? tlogEntries.find((entry) =>
+    entry?.kindVersion?.kind === 'dsse' &&
+    (typeof entry.logIndex === 'string' || typeof entry.logIndex === 'number') &&
+    typeof entry.logId?.keyId === 'string' &&
+    typeof entry.inclusionPromise?.signedEntryTimestamp === 'string' &&
+    typeof entry.inclusionProof?.logIndex === 'string' &&
+    typeof entry.inclusionProof?.rootHash === 'string' &&
+    typeof entry.inclusionProof?.treeSize === 'string' &&
+    Array.isArray(entry.inclusionProof?.hashes) &&
+    entry.inclusionProof.hashes.length > 0 &&
+    typeof entry.inclusionProof?.checkpoint?.envelope === 'string'
+  ) : undefined;
+  if (!rekorEntry) fail('REKOR_INCLUSION_PROOF_MISSING');
   if (!Array.isArray(verified.verifiedTimestamps) || verified.verifiedTimestamps.length === 0) {
     fail('PUBLIC_TRANSPARENCY_TIMESTAMP_MISSING');
   }
@@ -111,6 +131,9 @@ export function verifySyntheticAttestationResult(input, rawFixtureBytes) {
     fixture_sha256: report.fixture_sha256,
     event_hash: report.event_hash,
     verified_timestamp_count: verified.verifiedTimestamps.length,
+    rekor_log_index: String(rekorEntry.logIndex),
+    rekor_tree_size: rekorEntry.inclusionProof.treeSize,
+    rekor_inclusion_hash_count: rekorEntry.inclusionProof.hashes.length,
   });
 }
 
