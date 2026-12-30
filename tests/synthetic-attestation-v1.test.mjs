@@ -6,6 +6,7 @@ import { dirname, resolve } from 'node:path';
 import {
   PREDICATE_TYPE,
   EXPECTED_SIGNER_REPOSITORY_ID,
+  EXPECTED_SIGNER_WORKFLOW_IDENTITY,
   buildSyntheticPredicate,
   verifySyntheticAttestationResult,
 } from '../src/synthetic-attestation-v1.mjs';
@@ -19,12 +20,30 @@ const digest = EXPECTED_FIXTURE_SHA256;
 function validVerification() {
   const predicate = buildSyntheticPredicate(fixtureBytes);
   return [{
-    attestation: {},
+    attestation: {
+      bundle: {
+        verificationMaterial: {
+          tlogEntries: [{
+            kindVersion: { kind: 'dsse', version: '0.0.1' },
+            logIndex: '12345',
+            logId: { keyId: 'synthetic-test-log-key-id' },
+            inclusionPromise: { signedEntryTimestamp: 'synthetic-test-set' },
+            inclusionProof: {
+              logIndex: '12345',
+              rootHash: 'synthetic-test-root-hash',
+              treeSize: '12346',
+              hashes: ['synthetic-test-inclusion-hash'],
+              checkpoint: { envelope: 'synthetic-test-signed-checkpoint' },
+            },
+          }],
+        },
+      },
+    },
     verificationResult: {
       signature: {
         certificate: {
           sourceRepositoryIdentifier: Number(EXPECTED_SIGNER_REPOSITORY_ID),
-          subjectAlternativeName: 'https://github.com/mohammadrezayaghoobi123-dev/master-brain-replay-signer/.github/workflows/d2-synthetic-publication.yml@refs/heads/integration',
+          subjectAlternativeName: EXPECTED_SIGNER_WORKFLOW_IDENTITY,
         },
       },
       verifiedTimestamps: [{ kind: 'transparency-log', integratedTime: 1798650000 }],
@@ -64,6 +83,9 @@ test('verifies exact signer repository, subject digest, public timestamp and eve
     fixture_sha256: digest,
     event_hash: fixture.event_hash,
     verified_timestamp_count: 1,
+    rekor_log_index: '12345',
+    rekor_tree_size: '12346',
+    rekor_inclusion_hash_count: 1,
   });
 });
 
@@ -85,6 +107,18 @@ test('rejects absent public transparency timestamp evidence', () => {
   expectCode(() => verifySyntheticAttestationResult(result, fixtureBytes), 'PUBLIC_TRANSPARENCY_TIMESTAMP_MISSING');
 });
 
+test('rejects missing Rekor inclusion proof', () => {
+  const result = validVerification();
+  delete result[0].attestation.bundle.verificationMaterial.tlogEntries[0].inclusionProof;
+  expectCode(() => verifySyntheticAttestationResult(result, fixtureBytes), 'REKOR_INCLUSION_PROOF_MISSING');
+});
+
+test('rejects signer workflow identity mismatch', () => {
+  const result = validVerification();
+  result[0].verificationResult.signature.certificate.subjectAlternativeName = 'https://github.com/attacker/repo/workflow.yml@refs/heads/integration';
+  expectCode(() => verifySyntheticAttestationResult(result, fixtureBytes), 'SIGNER_WORKFLOW_IDENTITY_MISMATCH');
+});
+
 test('rejects subject digest mismatch and extra subjects', () => {
   const wrongDigest = validVerification();
   wrongDigest[0].verificationResult.statement.subject[0].digest.sha256 = '0'.repeat(64);
@@ -99,15 +133,15 @@ test('rejects predicate type, policy, extra-field and event tampering', () => {
   wrongType[0].verificationResult.statement.predicateType = 'https://example.invalid/other';
   expectCode(() => verifySyntheticAttestationResult(wrongType, fixtureBytes), 'ATTESTATION_CARDINALITY_INVALID');
 
-  const wrongPolicy = validVerification();
+  const wrongPolicy = structuredClone(validVerification());
   wrongPolicy[0].verificationResult.statement.predicate.synthetic = false;
   expectCode(() => verifySyntheticAttestationResult(wrongPolicy, fixtureBytes), 'PREDICATE_POLICY_MISMATCH');
 
-  const extra = validVerification();
+  const extra = structuredClone(validVerification());
   extra[0].verificationResult.statement.predicate.unapproved = true;
   expectCode(() => verifySyntheticAttestationResult(extra, fixtureBytes), 'PREDICATE_FIELDS_INVALID');
 
-  const wrongEvent = validVerification();
+  const wrongEvent = structuredClone(validVerification());
   wrongEvent[0].verificationResult.statement.predicate.event.operation_id = 'synthetic-op-000000000002';
   expectCode(() => verifySyntheticAttestationResult(wrongEvent, fixtureBytes), 'ATTESTED_EVENT_MISMATCH');
 });
