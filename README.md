@@ -21,4 +21,8 @@ Requires Node.js 20 or later. No third-party npm dependencies are required.
     npm test
     npm run validate:synthetic
 
-The D1 GitHub Actions workflow grants contents: read only and has no third-party actions. Its pull-request trigger targets the isolated integration branch. Because the repository default branch is intentionally left empty and untouched, GitHub may not schedule this workflow until the workflow file is present in the base branch. Do not solve that by changing the default branch or pushing workflow code directly to it.
+## Branch governance note
+
+This repository was created empty. When the first non-default branch was pushed, GitHub automatically selected integration as the repository default branch. That branch contains only the one-line bootstrap README and no D1 implementation. The main branch does not exist and has not been created or modified. An attempt to restore the default branch name to main was rejected because no main ref exists. No main branch was created to avoid violating the no-Main/default-change rule.
+
+The D1 implementation remains on feat/d1-synthetic-replay-event-validator in Draft PR #1. Do not push implementation code directly to integration or create a main branch without separate authorization.
