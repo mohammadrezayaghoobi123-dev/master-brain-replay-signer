@@ -62,12 +62,12 @@ function exactRecord(input, expectedKeys, code) {
   return result;
 }
 
-export function validateSyntheticFixture(rawBytes, operationId, expectedFixtureSha256 = EXPECTED_FIXTURE_SHA256) {
+export function validateSyntheticFixture(rawBytes, operationId) {
   if (typeof operationId !== 'string' || !OPERATION_ID_PATTERN.test(operationId)) fail('OPERATION_ID_INVALID');
   if (operationId !== SYNTHETIC_OPERATION_ID) fail('OPERATION_ID_NOT_ALLOWLISTED');
   const bytes = normalizeFixtureBytes(rawBytes);
   const fixtureSha256 = createHash('sha256').update(bytes).digest('hex');
-  if (fixtureSha256 !== expectedFixtureSha256) fail('FIXTURE_PIN_MISMATCH');
+  if (fixtureSha256 !== EXPECTED_FIXTURE_SHA256) fail('FIXTURE_PIN_MISMATCH');
 
   let parsed;
   try { parsed = JSON.parse(bytes.toString('utf8')); } catch { fail('FIXTURE_JSON_INVALID'); }
