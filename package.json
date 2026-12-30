@@ -1,0 +1,12 @@
+{
+  "name": "master-brain-replay-signer",
+  "version": "0.1.0",
+  "private": false,
+  "description": "Validation-only D1 contract for synthetic Master Brain Replay Event v1 fixtures.",
+  "type": "module",
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "test": "node --test",
+    "validate:synthetic": "node src/validate-synthetic.mjs --operation-id synthetic-op-000000000001"
+  }
+}

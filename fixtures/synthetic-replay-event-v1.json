@@ -1,0 +1,27 @@
+{
+  "synthetic": true,
+  "environment": "non-production",
+  "event": {
+    "schema_version": 1,
+    "namespace": "synthetic-master-brain-replay-signer-v1",
+    "shard_map_version": "replay-registry-v1",
+    "shard_id": "replay-registry-v1-shard-20",
+    "epoch": 1,
+    "sequence": 1,
+    "previous_event_hash": "0000000000000000000000000000000000000000000000000000000000000000",
+    "operation_id": "synthetic-op-000000000001",
+    "identity": {
+      "issuer": "https://synthetic.invalid/oidc",
+      "workflow_identity": "https://synthetic.invalid/workflows/replay-signer/fixture-v1",
+      "repository_id": 123456789,
+      "run_id": 987654321,
+      "run_attempt": 1
+    },
+    "record_sha256": "9d367005a53c6026143eb06955a8527383730aeec716895692ff2962687a986a",
+    "outcome": "CONSUMED",
+    "signer_id": "synthetic-signer-v1",
+    "key_id": "synthetic-key-v1"
+  },
+  "canonical_utf8": "[\"master-brain-replay-event-v1\",1,\"synthetic-master-brain-replay-signer-v1\",\"replay-registry-v1\",\"replay-registry-v1-shard-20\",1,1,\"0000000000000000000000000000000000000000000000000000000000000000\",\"synthetic-op-000000000001\",[\"https://synthetic.invalid/oidc\",\"https://synthetic.invalid/workflows/replay-signer/fixture-v1\",123456789,987654321,1],\"9d367005a53c6026143eb06955a8527383730aeec716895692ff2962687a986a\",\"CONSUMED\",\"synthetic-signer-v1\",\"synthetic-key-v1\"]",
+  "event_hash": "4f1747863f781921c3bc98497657d7f885f20f7191e982091d60eafcb944bd81"
+}
