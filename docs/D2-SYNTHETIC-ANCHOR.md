@@ -17,7 +17,7 @@ The only publication subject is `fixtures/synthetic-replay-event-v1.json`, whose
 - A repository-wide concurrency group serializes publication attempts. Before signing, the workflow queries the GitHub Attestations API for the exact subject digest and custom predicate type and refuses publication if any matching attestation already exists. After signing, it requires exactly one matching repository attestation.
 - `actions/attest` is pinned to immutable commit `1e69f48acb82d1966a394da916b4c1698aa569d6` (v4.2.2).
 - The public signer repository causes GitHub Artifact Attestations to use the Sigstore Public Good Instance and public transparency log.
-- The workflow verifies the artifact with GitHub CLI using exact repository and signer-workflow identity, then validates repository ID, subject digest, predicate type, full event contents, and non-empty verified timestamp evidence.
+- The workflow verifies the artifact with GitHub CLI using exact repository and signer-workflow identity, then validates the immutable repository ID, exact certificate SAN for the workflow/ref, subject digest, predicate type, full event contents, and non-empty verified timestamp evidence. The returned Sigstore bundle must also contain a DSSE Rekor tlog entry with a signed entry timestamp, inclusion proof hashes, and signed checkpoint envelope.
 - The verifier emits only a redacted PASS report.
 
 ## Current execution blocker
