@@ -1,6 +1,9 @@
 name: D2 Synthetic Replay Anchor
 
 on:
+  push:
+    branches:
+      - feat/d2-synthetic-sigstore-anchor-20261230
   pull_request:
     branches:
       - integration
