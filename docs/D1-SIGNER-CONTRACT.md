@@ -6,7 +6,7 @@
 
 The caller supplies only an opaque operation_id. The CLI accepts exactly --operation-id <value> and rejects all other arguments. Event bytes, digest, namespace, identity, shard, sequence, predecessor, signer identity, and key identifiers are not caller inputs.
 
-D1 reads one fixed local fixture from fixtures/synthetic-replay-event-v1.json. The fixture raw bytes are pinned by EXPECTED_FIXTURE_SHA256; a byte-level change fails before parsing. The only allowed operation ID and synthetic event identity are hard-coded policy values in the validator.
+D1 reads one fixed local fixture from fixtures/synthetic-replay-event-v1.json. The fixture content is pinned by EXPECTED_FIXTURE_SHA256 after normalizing CRLF line endings to LF so the same reviewed content hashes identically on Windows and Linux. Invalid UTF-8, a byte-order mark, lone carriage returns, or any other content mutation fail closed.
 
 ## 2. Frozen Replay Event v1 schema
 
@@ -47,7 +47,7 @@ The event hash is SHA-256 of UTF8("master-brain-replay-event-hash-v1\0") concate
 
 The fixture wrapper must contain exactly synthetic=true, environment=non-production, event, canonical_utf8, and event_hash. The event namespace, identity tuple, signer ID, key ID, operation ID, epoch, sequence, predecessor, outcome, and record digest are pinned to fabricated values. No real user, tenant, repository, workflow run, credential, key, or Production metadata is included.
 
-The validation report is redacted. Success returns only status, operation ID, event hash, and raw fixture SHA-256. Failure returns stable error codes only. The event body and identity are never printed.
+The validation report is redacted. Success returns only status, operation ID, event hash, and normalized fixture SHA-256. Failure returns stable error codes only. The event body and identity are never printed.
 
 ## 4. D1 workflow permissions and behavior
 
