@@ -24,6 +24,7 @@ const fixtureBytes = await readFile(fixturePath);
 const fixture = JSON.parse(fixtureBytes.toString('utf8'));
 const cloneEvent = () => structuredClone(fixture.event);
 const hashBytes = (bytes) => createHash('sha256').update(bytes).digest('hex');
+const normalizedHash = (bytes) => hashBytes(Buffer.from(bytes.toString('utf8').replace(/\r\n/g, '\n'), 'utf8'));
 
 function expectCode(fn, code) {
   assert.throws(fn, (error) => error instanceof ReplayEventError && error.code === code);
@@ -38,14 +39,21 @@ test('synthetic golden vector pins shard, canonical tuple, and event hash', () =
   assert.equal(hashBytes(Buffer.concat([Buffer.from('master-brain-replay-event-hash-v1\0'), canonical.canonicalBytes])), canonical.eventHash);
 });
 
-test('raw fixture bytes match the pinned SHA-256 and validate successfully', () => {
-  assert.equal(hashBytes(fixtureBytes), EXPECTED_FIXTURE_SHA256);
-  assert.deepEqual(validateSyntheticFixture(fixtureBytes, SYNTHETIC_OPERATION_ID), {
+test('pinned fixture content validates and reports its normalized SHA-256', () => {
+  const report = validateSyntheticFixture(fixtureBytes, SYNTHETIC_OPERATION_ID);
+  assert.equal(report.fixture_sha256, EXPECTED_FIXTURE_SHA256);
+  assert.deepEqual(report, {
     status: 'PASS',
     operation_id: SYNTHETIC_OPERATION_ID,
     event_hash: fixture.event_hash,
     fixture_sha256: EXPECTED_FIXTURE_SHA256,
   });
+});
+
+test('CRLF checkout normalization preserves the same pinned fixture content', () => {
+  const crlfBytes = Buffer.from(fixtureBytes.toString('utf8').replace(/\n/g, '\r\n'), 'utf8');
+  const report = validateSyntheticFixture(crlfBytes, SYNTHETIC_OPERATION_ID);
+  assert.equal(report.fixture_sha256, EXPECTED_FIXTURE_SHA256);
 });
 
 test('event and identity reject extra or missing own fields', () => {
@@ -119,19 +127,19 @@ test('wrong shard, wrong genesis, and malformed hashes fail closed', () => {
   expectCode(() => canonicalizeReplayEvent(uppercaseHash), 'RECORD_HASH_INVALID');
 });
 
-test('tampered canonical bytes and event hashes are rejected after exact fixture pin is supplied', () => {
+test('tampered canonical bytes and event hashes are rejected after a matching test pin is supplied', () => {
   const tamperedCanonical = JSON.parse(fixtureBytes.toString('utf8'));
   tamperedCanonical.canonical_utf8 += ' ';
   const canonicalBytes = Buffer.from(JSON.stringify(tamperedCanonical, null, 2) + '\n');
-  expectCode(() => validateSyntheticFixture(canonicalBytes, SYNTHETIC_OPERATION_ID, hashBytes(canonicalBytes)), 'CANONICAL_BYTES_MISMATCH');
+  expectCode(() => validateSyntheticFixture(canonicalBytes, SYNTHETIC_OPERATION_ID, normalizedHash(canonicalBytes)), 'CANONICAL_BYTES_MISMATCH');
 
   const tamperedHash = JSON.parse(fixtureBytes.toString('utf8'));
   tamperedHash.event_hash = '0'.repeat(64);
   const hashBytesRaw = Buffer.from(JSON.stringify(tamperedHash, null, 2) + '\n');
-  expectCode(() => validateSyntheticFixture(hashBytesRaw, SYNTHETIC_OPERATION_ID, hashBytes(hashBytesRaw)), 'EVENT_HASH_MISMATCH');
+  expectCode(() => validateSyntheticFixture(hashBytesRaw, SYNTHETIC_OPERATION_ID, normalizedHash(hashBytesRaw)), 'EVENT_HASH_MISMATCH');
 });
 
-test('fixture pin rejects any byte mutation before parsing', () => {
+test('fixture pin rejects any content mutation before parsing', () => {
   const changed = Buffer.from(fixtureBytes);
   changed[0] = changed[0] === 0x7b ? 0x5b : 0x7b;
   expectCode(() => validateSyntheticFixture(changed, SYNTHETIC_OPERATION_ID), 'FIXTURE_PIN_MISMATCH');
@@ -146,7 +154,7 @@ test('non-synthetic marker, environment, operation, and wrapper fields are rejec
     const changed = JSON.parse(fixtureBytes.toString('utf8'));
     changed[field] = value;
     const bytes = Buffer.from(JSON.stringify(changed, null, 2) + '\n');
-    expectCode(() => validateSyntheticFixture(bytes, SYNTHETIC_OPERATION_ID, hashBytes(bytes)), code);
+    expectCode(() => validateSyntheticFixture(bytes, SYNTHETIC_OPERATION_ID, normalizedHash(bytes)), code);
   }
   expectCode(() => validateSyntheticFixture(fixtureBytes, 'synthetic-op-000000000002'), 'OPERATION_ID_NOT_ALLOWLISTED');
 });
