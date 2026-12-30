@@ -24,7 +24,6 @@ const fixtureBytes = await readFile(fixturePath);
 const fixture = JSON.parse(fixtureBytes.toString('utf8'));
 const cloneEvent = () => structuredClone(fixture.event);
 const hashBytes = (bytes) => createHash('sha256').update(bytes).digest('hex');
-const normalizedHash = (bytes) => hashBytes(Buffer.from(bytes.toString('utf8').replace(/\r\n/g, '\n'), 'utf8'));
 
 function expectCode(fn, code) {
   assert.throws(fn, (error) => error instanceof ReplayEventError && error.code === code);
@@ -127,16 +126,16 @@ test('wrong shard, wrong genesis, and malformed hashes fail closed', () => {
   expectCode(() => canonicalizeReplayEvent(uppercaseHash), 'RECORD_HASH_INVALID');
 });
 
-test('tampered canonical bytes and event hashes are rejected after a matching test pin is supplied', () => {
+test('tampered canonical bytes and event hashes cannot override the fixed fixture pin', () => {
   const tamperedCanonical = JSON.parse(fixtureBytes.toString('utf8'));
   tamperedCanonical.canonical_utf8 += ' ';
   const canonicalBytes = Buffer.from(JSON.stringify(tamperedCanonical, null, 2) + '\n');
-  expectCode(() => validateSyntheticFixture(canonicalBytes, SYNTHETIC_OPERATION_ID, normalizedHash(canonicalBytes)), 'CANONICAL_BYTES_MISMATCH');
+  expectCode(() => validateSyntheticFixture(canonicalBytes, SYNTHETIC_OPERATION_ID, hashBytes(canonicalBytes)), 'FIXTURE_PIN_MISMATCH');
 
   const tamperedHash = JSON.parse(fixtureBytes.toString('utf8'));
   tamperedHash.event_hash = '0'.repeat(64);
   const hashBytesRaw = Buffer.from(JSON.stringify(tamperedHash, null, 2) + '\n');
-  expectCode(() => validateSyntheticFixture(hashBytesRaw, SYNTHETIC_OPERATION_ID, normalizedHash(hashBytesRaw)), 'EVENT_HASH_MISMATCH');
+  expectCode(() => validateSyntheticFixture(hashBytesRaw, SYNTHETIC_OPERATION_ID, hashBytes(hashBytesRaw)), 'FIXTURE_PIN_MISMATCH');
 });
 
 test('fixture pin rejects any content mutation before parsing', () => {
@@ -154,7 +153,7 @@ test('non-synthetic marker, environment, operation, and wrapper fields are rejec
     const changed = JSON.parse(fixtureBytes.toString('utf8'));
     changed[field] = value;
     const bytes = Buffer.from(JSON.stringify(changed, null, 2) + '\n');
-    expectCode(() => validateSyntheticFixture(bytes, SYNTHETIC_OPERATION_ID, normalizedHash(bytes)), code);
+    expectCode(() => validateSyntheticFixture(bytes, SYNTHETIC_OPERATION_ID, hashBytes(bytes)), 'FIXTURE_PIN_MISMATCH');
   }
   expectCode(() => validateSyntheticFixture(fixtureBytes, 'synthetic-op-000000000002'), 'OPERATION_ID_NOT_ALLOWLISTED');
 });
