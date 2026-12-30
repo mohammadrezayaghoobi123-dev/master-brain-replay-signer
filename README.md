@@ -26,3 +26,7 @@ Requires Node.js 20 or later. No third-party npm dependencies are required.
 This repository was created empty. When the first non-default branch was pushed, GitHub automatically selected integration as the repository default branch. That branch contains only the one-line bootstrap README and no D1 implementation. The main branch does not exist and has not been created or modified. An attempt to restore the default branch name to main was rejected because no main ref exists. No main branch was created to avoid violating the no-Main/default-change rule.
 
 The D1 implementation remains on feat/d1-synthetic-replay-event-validator in Draft PR #1. Do not push implementation code directly to integration or create a main branch without separate authorization.
+
+## Phase D2
+
+The synthetic-only Sigstore Anchor workflow and local proof verifier are in Draft PR #2. The workflow never publishes on branch pushes or pull requests. Publication is restricted to the explicitly approved synthetic fixture, the default `integration` ref, and a manual dispatch by the repository owner. No public attestation has been emitted.
