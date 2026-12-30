@@ -6,7 +6,7 @@
 
 The caller supplies only an opaque operation_id. The CLI accepts exactly --operation-id <value> and rejects all other arguments. Event bytes, digest, namespace, identity, shard, sequence, predecessor, signer identity, and key identifiers are not caller inputs.
 
-D1 reads one fixed local fixture from fixtures/synthetic-replay-event-v1.json. The fixture content is pinned by EXPECTED_FIXTURE_SHA256 after normalizing CRLF line endings to LF so the same reviewed content hashes identically on Windows and Linux. Invalid UTF-8, a byte-order mark, lone carriage returns, or any other content mutation fail closed.
+D1 reads one fixed local fixture from fixtures/synthetic-replay-event-v1.json. The fixture content is pinned by EXPECTED_FIXTURE_SHA256 after normalizing CRLF line endings to LF so the same reviewed content hashes identically on Windows and Linux. Invalid UTF-8, a byte-order mark, lone carriage returns, or any other content mutation fail closed. The expected hash is a fixed module constant and cannot be overridden by callers.
 
 ## 2. Frozen Replay Event v1 schema
 
@@ -53,15 +53,21 @@ The validation report is redacted. Success returns only status, operation ID, ev
 
 The GitHub Actions workflow runs tests and local fixture validation only. It grants contents: read and no other permission. It has no third-party actions, OIDC token, attestation permission, artifact metadata write permission, cloud credential, or publication step. The validator reads a fixed local file and has no network client.
 
-The workflow targets pull requests into integration and manual dispatch. The repository default branch is intentionally untouched. GitHub may not schedule a workflow that is not present in the base/default branch; do not bypass the governance boundary by modifying the default branch. Local tests are the required verification until an explicitly authorized integration path is available.
+The workflow targets pull requests into integration and manual dispatch. Exact PR HEAD da8497495fc19dc555f6756ac494ec64094ee29b was verified by GitHub Actions run 52772312909: SUCCESS. All six workflow steps completed successfully, including Node tests and pinned synthetic validation.
 
-## 5. D2 is a separate trust-root change
+## 5. Repository branch governance note
+
+The repository was created empty. When the first non-default branch was pushed, GitHub automatically selected integration as the repository default branch. It contains only the one-line bootstrap README; the D1 implementation remains in Draft PR #1 and is not merged. The main branch does not exist and has not been created or modified.
+
+An attempt to restore the default branch name to main without creating a main ref was rejected by GitHub because the branch does not exist. No main branch was created. This automatic default-branch selection is a governance exception; do not change the default branch, create main, or push implementation directly to integration without separate authorization.
+
+## 6. D2 is a separate trust-root change
 
 D2 is not implemented here. A later separately reviewed change may add the minimum OIDC and attestation-write permissions to a dedicated protected workflow, pinned to an exact repository, workflow path, protected ref, and commit. It must publish only the exact approved synthetic fixture once and independently verify the complete Sigstore bundle, signer identity, predicate recovery, Rekor entry, signed checkpoint, and inclusion proof. No real event may be published under this approval.
 
 Any D2 permission or workflow change requires its own Draft PR and exact-head verification. D1 cannot sign or publish by construction.
 
-## 6. Failure semantics and status
+## 7. Failure semantics and status
 
 Any schema, fixture pin, operation ID, synthetic policy, canonical byte, shard, hash, or runtime mismatch fails closed. Ambiguous or missing evidence is never treated as success.
 
