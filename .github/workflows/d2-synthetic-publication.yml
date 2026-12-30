@@ -33,7 +33,7 @@ jobs:
         run: |
           set -euo pipefail
           git init "$GITHUB_WORKSPACE"
-          git -C "$GITHUB_WORKSPACE" remote add origin "https://github.com/\${GITHUB_REPOSITORY}.git"
+          git -C "$GITHUB_WORKSPACE" remote add origin "https://github.com/${GITHUB_REPOSITORY}.git"
           git -C "$GITHUB_WORKSPACE" fetch --depth=1 origin "$GITHUB_SHA"
           git -C "$GITHUB_WORKSPACE" checkout --detach FETCH_HEAD
       - name: Verify runtime and test D1/D2 boundaries
@@ -48,7 +48,7 @@ jobs:
 
   publish-approved-synthetic:
     if: >-
-      \${{ github.event_name == 'workflow_dispatch' &&
+      ${{ github.event_name == 'workflow_dispatch' &&
           github.ref == 'refs/heads/integration' &&
           github.repository == 'mohammadrezayaghoobi123-dev/master-brain-replay-signer' &&
           github.actor == 'mohammadrezayaghoobi123-dev' &&
@@ -67,7 +67,7 @@ jobs:
         run: |
           set -euo pipefail
           git init "$GITHUB_WORKSPACE"
-          git -C "$GITHUB_WORKSPACE" remote add origin "https://github.com/\${GITHUB_REPOSITORY}.git"
+          git -C "$GITHUB_WORKSPACE" remote add origin "https://github.com/${GITHUB_REPOSITORY}.git"
           git -C "$GITHUB_WORKSPACE" fetch --depth=1 origin "$GITHUB_SHA"
           git -C "$GITHUB_WORKSPACE" checkout --detach FETCH_HEAD
       - name: Revalidate the one approved synthetic event
@@ -79,7 +79,7 @@ jobs:
           node src/synthetic-attestation-v1.mjs --build-predicate "$RUNNER_TEMP/replay-event-predicate.json"
       - name: Refuse duplicate publication before any signing
         env:
-          GH_TOKEN: \${{ github.token }}
+          GH_TOKEN: ${{ github.token }}
         shell: bash
         run: |
           set -euo pipefail
@@ -98,11 +98,11 @@ jobs:
         with:
           subject-path: fixtures/synthetic-replay-event-v1.json
           predicate-type: https://github.com/mohammadrezayaghoobi123-dev/master-brain-replay-signer/attestations/replay-event/v1
-          predicate-path: \${{ runner.temp }}/replay-event-predicate.json
+          predicate-path: ${{ runner.temp }}/replay-event-predicate.json
           show-summary: false
       - name: Require exactly one public attestation after signing
         env:
-          GH_TOKEN: \${{ github.token }}
+          GH_TOKEN: ${{ github.token }}
         shell: bash
         run: |
           set -euo pipefail
@@ -117,7 +117,7 @@ jobs:
           fi
       - name: Verify repository, workflow identity, predicate and public timestamp
         env:
-          GH_TOKEN: \${{ github.token }}
+          GH_TOKEN: ${{ github.token }}
         shell: bash
         run: |
           set -euo pipefail
