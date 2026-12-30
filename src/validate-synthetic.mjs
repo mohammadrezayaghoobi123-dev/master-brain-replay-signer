@@ -30,6 +30,16 @@ function fail(code) {
   throw new ReplayEventError(code);
 }
 
+function normalizeFixtureBytes(rawBytes) {
+  const bytes = Buffer.isBuffer(rawBytes) ? rawBytes : Buffer.from(rawBytes);
+  const decoded = bytes.toString('utf8');
+  if (!Buffer.from(decoded, 'utf8').equals(bytes)) fail('FIXTURE_UTF8_INVALID');
+  if (decoded.charCodeAt(0) === 0xfeff) fail('FIXTURE_BOM_INVALID');
+  const normalizedText = decoded.replace(/\r\n/g, '\n');
+  if (normalizedText.includes('\r')) fail('FIXTURE_LINE_ENDINGS_INVALID');
+  return Buffer.from(normalizedText, 'utf8');
+}
+
 function exactRecord(input, expectedKeys, code) {
   if (input === null || typeof input !== 'object' || Array.isArray(input)) fail(code);
   let prototype;
@@ -55,7 +65,7 @@ function exactRecord(input, expectedKeys, code) {
 export function validateSyntheticFixture(rawBytes, operationId, expectedFixtureSha256 = EXPECTED_FIXTURE_SHA256) {
   if (typeof operationId !== 'string' || !OPERATION_ID_PATTERN.test(operationId)) fail('OPERATION_ID_INVALID');
   if (operationId !== SYNTHETIC_OPERATION_ID) fail('OPERATION_ID_NOT_ALLOWLISTED');
-  const bytes = Buffer.isBuffer(rawBytes) ? rawBytes : Buffer.from(rawBytes);
+  const bytes = normalizeFixtureBytes(rawBytes);
   const fixtureSha256 = createHash('sha256').update(bytes).digest('hex');
   if (fixtureSha256 !== expectedFixtureSha256) fail('FIXTURE_PIN_MISMATCH');
 
