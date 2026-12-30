@@ -51,7 +51,7 @@ test('pinned fixture content validates and reports its normalized SHA-256', () =
 });
 
 test('CRLF checkout normalization preserves the same pinned fixture content', () => {
-  const crlfBytes = Buffer.from(fixtureBytes.toString('utf8').replace(/\n/g, '\r\n'), 'utf8');
+  const crlfBytes = Buffer.from(fixtureBytes.toString('utf8').replace(/\r?\n/g, '\r\n'), 'utf8');
   const report = validateSyntheticFixture(crlfBytes, SYNTHETIC_OPERATION_ID);
   assert.equal(report.fixture_sha256, EXPECTED_FIXTURE_SHA256);
 });
