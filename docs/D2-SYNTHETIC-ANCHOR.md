@@ -14,6 +14,7 @@ The only publication subject is `fixtures/synthetic-replay-event-v1.json`, whose
 - The publication job requires the exact repository, default `integration` ref, actor `mohammadrezayaghoobi123-dev`, and explicit input `PUBLISH_ONLY_APPROVED_SYNTHETIC`.
 - Pull-request runs receive only `contents: read`; the publishing job is skipped.
 - Only the publication job receives `id-token: write`, `attestations: write`, and `artifact-metadata: write`.
+- A repository-wide concurrency group serializes publication attempts. Before signing, the workflow queries the GitHub Attestations API for the exact subject digest and custom predicate type and refuses publication if any matching attestation already exists. After signing, it requires exactly one matching repository attestation.
 - `actions/attest` is pinned to immutable commit `1e69f48acb82d1966a394da916b4c1698aa569d6` (v4.2.2).
 - The public signer repository causes GitHub Artifact Attestations to use the Sigstore Public Good Instance and public transparency log.
 - The workflow verifies the artifact with GitHub CLI using exact repository and signer-workflow identity, then validates repository ID, subject digest, predicate type, full event contents, and non-empty verified timestamp evidence.
