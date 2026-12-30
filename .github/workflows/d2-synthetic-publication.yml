@@ -1,0 +1,135 @@
+name: D2 Synthetic Replay Anchor
+
+on:
+  push:
+    branches:
+      - feat/d2-synthetic-sigstore-anchor-20261230
+  pull_request:
+    branches:
+      - integration
+      - feat/d1-synthetic-replay-event-validator
+  workflow_dispatch:
+    inputs:
+      publish_synthetic:
+        description: Explicitly authorize the single pre-approved fabricated event
+        required: true
+        type: choice
+        options:
+          - NO
+          - PUBLISH_ONLY_APPROVED_SYNTHETIC
+
+permissions:
+  contents: read
+
+concurrency:
+  group: d2-single-synthetic-publication
+  cancel-in-progress: false
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    permissions:
+      contents: read
+    steps:
+      - name: Fetch exact workflow commit without third-party actions
+        shell: bash
+        run: |
+          set -euo pipefail
+          git init "$GITHUB_WORKSPACE"
+          git -C "$GITHUB_WORKSPACE" remote add origin "https://github.com/${GITHUB_REPOSITORY}.git"
+          git -C "$GITHUB_WORKSPACE" fetch --depth=1 origin "$GITHUB_SHA"
+          git -C "$GITHUB_WORKSPACE" checkout --detach FETCH_HEAD
+      - name: Verify runtime and test D1/D2 boundaries
+        shell: bash
+        run: |
+          set -euo pipefail
+          node --version
+          node -e 'if (Number(process.versions.node.split(".")[0]) < 20) process.exit(1)'
+          npm test
+          npm run validate:synthetic
+          node src/synthetic-attestation-v1.mjs --build-predicate "$RUNNER_TEMP/replay-event-predicate.json"
+
+  publish-approved-synthetic:
+    if: >-
+      ${{ github.event_name == 'workflow_dispatch' &&
+          github.ref == 'refs/heads/integration' &&
+          github.repository == 'mohammadrezayaghoobi123-dev/master-brain-replay-signer' &&
+          github.actor == 'mohammadrezayaghoobi123-dev' &&
+          inputs.publish_synthetic == 'PUBLISH_ONLY_APPROVED_SYNTHETIC' }}
+    needs: validate
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+      artifact-metadata: write
+    steps:
+      - name: Fetch exact dispatch commit without third-party actions
+        shell: bash
+        run: |
+          set -euo pipefail
+          git init "$GITHUB_WORKSPACE"
+          git -C "$GITHUB_WORKSPACE" remote add origin "https://github.com/${GITHUB_REPOSITORY}.git"
+          git -C "$GITHUB_WORKSPACE" fetch --depth=1 origin "$GITHUB_SHA"
+          git -C "$GITHUB_WORKSPACE" checkout --detach FETCH_HEAD
+      - name: Revalidate the one approved synthetic event
+        shell: bash
+        run: |
+          set -euo pipefail
+          npm test
+          npm run validate:synthetic
+          node src/synthetic-attestation-v1.mjs --build-predicate "$RUNNER_TEMP/replay-event-predicate.json"
+      - name: Refuse duplicate publication before any signing
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          subject_sha256="$(sha256sum fixtures/synthetic-replay-event-v1.json | awk '{print $1}')"
+          existing_count="$(gh api -H 'Accept: application/vnd.github+json' \
+            "repos/$GITHUB_REPOSITORY/attestations/sha256:$subject_sha256" \
+            -f predicate_type='https://github.com/mohammadrezayaghoobi123-dev/master-brain-replay-signer/attestations/replay-event/v1' \
+            --jq '.attestations | length')"
+          if [ "$existing_count" != '0' ]; then
+            echo 'A matching public attestation already exists; refusing a second publication.' >&2
+            exit 1
+          fi
+      - name: Create Sigstore public-good attestation
+        id: attest
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6
+        with:
+          subject-path: fixtures/synthetic-replay-event-v1.json
+          predicate-type: https://github.com/mohammadrezayaghoobi123-dev/master-brain-replay-signer/attestations/replay-event/v1
+          predicate-path: ${{ runner.temp }}/replay-event-predicate.json
+          show-summary: false
+      - name: Require exactly one public attestation after signing
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          subject_sha256="$(sha256sum fixtures/synthetic-replay-event-v1.json | awk '{print $1}')"
+          count="$(gh api -H 'Accept: application/vnd.github+json' \
+            "repos/$GITHUB_REPOSITORY/attestations/sha256:$subject_sha256" \
+            -f predicate_type='https://github.com/mohammadrezayaghoobi123-dev/master-brain-replay-signer/attestations/replay-event/v1' \
+            --jq '.attestations | length')"
+          if [ "$count" != '1' ]; then
+            echo "Expected exactly one matching attestation; found $count." >&2
+            exit 1
+          fi
+      - name: Verify repository, workflow identity, predicate and public timestamp
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          gh --version
+          gh attestation verify fixtures/synthetic-replay-event-v1.json \
+            --repo "$GITHUB_REPOSITORY" \
+            --predicate-type "https://github.com/mohammadrezayaghoobi123-dev/master-brain-replay-signer/attestations/replay-event/v1" \
+            --signer-workflow "github.com/$GITHUB_REPOSITORY/.github/workflows/d2-synthetic-publication.yml" \
+            --deny-self-hosted-runners \
+            --format json > "$RUNNER_TEMP/attestation-verification.json"
+          node src/synthetic-attestation-v1.mjs --verify-result "$RUNNER_TEMP/attestation-verification.json"
