@@ -4,6 +4,7 @@ on:
   pull_request:
     branches:
       - integration
+      - feat/d1-synthetic-replay-event-validator
   workflow_dispatch:
     inputs:
       publish_synthetic:
